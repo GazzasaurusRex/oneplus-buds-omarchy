@@ -5,6 +5,7 @@ import QtCore
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "BarModel.js" as BarModel
 
@@ -939,7 +940,7 @@ BarWidget {
                     opacity: enabled ? 1.0 : 0.5
                     foreground: root.bar.foreground
                     background: root.bar.background
-                    accent: Color.accent
+                    accent: Commons.Color.accent
                     fontFamily: root.bar.fontFamily
                     focusable: true
                     onActiveFocusChanged: if (activeFocus) panelScroll.reveal(this)
@@ -1014,7 +1015,7 @@ BarWidget {
                   opacity: enabled ? 1.0 : 0.5
                   foreground: root.bar.foreground
                   background: root.bar.background
-                  accent: Color.accent
+                  accent: Commons.Color.accent
                   fontFamily: root.bar.fontFamily
                   onClicked: root.selectEq(modelData.key)
                 }
@@ -1036,7 +1037,7 @@ BarWidget {
                 bordered: true
                 foreground: root.bar.foreground
                 background: root.bar.background
-                accent: Color.accent
+                accent: Commons.Color.accent
                 fontFamily: root.bar.fontFamily
                 focusable: true
                 onActiveFocusChanged: if (activeFocus) panelScroll.reveal(this)
@@ -1103,7 +1104,7 @@ BarWidget {
                   opacity: enabled ? 1.0 : 0.5
                   foreground: root.bar.foreground
                   background: root.bar.background
-                  accent: Color.accent
+                  accent: Commons.Color.accent
                   fontFamily: root.bar.fontFamily
                   onClicked: {
                     if (root.profileNameMode === "") root.startProfileRename()
@@ -1120,7 +1121,7 @@ BarWidget {
                     font.pixelSize: Style.font.bodySmall
                     palette.toolTipBase: root.bar.background
                     palette.toolTipText: root.bar.foreground
-                    palette.dark: Color.accent
+                    palette.dark: Commons.Color.accent
                   }
                 }
 
@@ -1139,7 +1140,7 @@ BarWidget {
                   opacity: enabled ? 1.0 : 0.5
                   foreground: root.bar.foreground
                   background: root.bar.background
-                  accent: Color.accent
+                  accent: Commons.Color.accent
                   fontFamily: root.bar.fontFamily
                   onClicked: {
                     if (root.profileNameMode === "") root.startProfileCreate()
@@ -1159,7 +1160,7 @@ BarWidget {
                     font.pixelSize: Style.font.bodySmall
                     palette.toolTipBase: root.bar.background
                     palette.toolTipText: root.bar.foreground
-                    palette.dark: Color.accent
+                    palette.dark: Commons.Color.accent
                   }
                 }
 
@@ -1176,7 +1177,7 @@ BarWidget {
                   opacity: enabled ? 1.0 : 0.5
                   foreground: root.bar.foreground
                   background: root.bar.background
-                  accent: Color.accent
+                  accent: Commons.Color.accent
                   fontFamily: root.bar.fontFamily
                   onClicked: root.askDeleteCustomProfile(root.selectedCustom)
 
@@ -1190,7 +1191,7 @@ BarWidget {
                     font.pixelSize: Style.font.bodySmall
                     palette.toolTipBase: root.bar.background
                     palette.toolTipText: root.bar.foreground
-                    palette.dark: Color.accent
+                    palette.dark: Commons.Color.accent
                   }
                 }
               }
@@ -1365,7 +1366,7 @@ BarWidget {
                     font.pixelSize: Style.font.bodySmall
                     palette.toolTipBase: root.bar.background
                     palette.toolTipText: root.bar.foreground
-                    palette.dark: Color.accent
+                    palette.dark: Commons.Color.accent
                   }
 
                   Text {
@@ -1418,7 +1419,7 @@ BarWidget {
               bordered: true
               foreground: root.bar.foreground
               background: root.bar.background
-              accent: Color.accent
+              accent: Commons.Color.accent
               fontFamily: root.bar.fontFamily
               focusable: true
               onActiveFocusChanged: if (activeFocus) panelScroll.reveal(this)
@@ -1433,7 +1434,7 @@ BarWidget {
               bordered: true
               foreground: root.bar.foreground
               background: root.bar.background
-              accent: Color.accent
+              accent: Commons.Color.accent
               fontFamily: root.bar.fontFamily
               enabled: root.touchControlsExpanded && root.connection === "connected" && root.pendingRequestId < 0
               onClicked: root.refreshTouchControls()
@@ -1514,7 +1515,7 @@ BarWidget {
                 bordered: true
                 foreground: root.bar.foreground
                 background: root.bar.background
-                accent: Color.accent
+                accent: Commons.Color.accent
                 fontFamily: root.bar.fontFamily
                 enabled: root.holdCycleEditable && root.holdCycleDirty && root.holdCycleDraftValid
                 onClicked: root.applyHoldCycle()
@@ -1526,7 +1527,7 @@ BarWidget {
                 bordered: true
                 foreground: root.bar.foreground
                 background: root.bar.background
-                accent: Color.accent
+                accent: Commons.Color.accent
                 fontFamily: root.bar.fontFamily
                 enabled: root.holdCycleEditable && root.holdCycleDirty
                 onClicked: root.resetHoldCycleDraft()
@@ -1678,7 +1679,7 @@ BarWidget {
             opacity: enabled ? 1.0 : 0.5
             foreground: root.bar.foreground
             background: root.bar.background
-            accent: Color.accent
+            accent: Commons.Color.accent
             fontFamily: root.bar.fontFamily
             onClicked: root.findEarbuds()
 
@@ -1776,7 +1777,7 @@ BarWidget {
               visible: root.pluginUpdateViewAvailable
               text: "View changes"
               textFormat: Text.PlainText
-              color: Color.accent
+              color: Commons.Color.accent
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.bodySmall
               font.underline: viewPluginChangesMouse.containsMouse
@@ -1809,7 +1810,7 @@ BarWidget {
             visible: root.reportActionShown
             text: root.reportActionLabel
             textFormat: Text.PlainText
-            color: Color.accent
+            color: Commons.Color.accent
             opacity: 0.82
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.bodySmall
@@ -1860,7 +1861,7 @@ BarWidget {
               visible: !root.reportSaved
               text: "Choose where to save report…"
               textFormat: Text.PlainText
-              color: Color.accent
+              color: Commons.Color.accent
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.bodySmall
               font.underline: saveReportMouse.containsMouse
@@ -1927,7 +1928,7 @@ BarWidget {
                 objectName: "openCompatibilityIssueAction"
                 text: root.reportSubmissionActionLabel
                 textFormat: Text.PlainText
-                color: Color.accent
+                color: Commons.Color.accent
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.bodySmall
                 font.underline: openIssueMouse.containsMouse
