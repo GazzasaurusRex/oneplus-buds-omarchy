@@ -8,6 +8,7 @@ TestCase {
  QtObject {
   id: service
   property string connection: "connected"
+  function localPath(url) { return String(url) }
   property var snapshot: ({status:{model:"Test buds",battery:{left:{percentage:80},right:{percentage:60}}},anc_modes:[]})
   property var lastResponse: null
   property int nextId: 1
@@ -87,6 +88,18 @@ TestCase {
  }
  BarWidget { id: widget; bar: host; x: 200; y: 20; width: implicitWidth; height: implicitHeight }
  Component { id: anotherWidget; BarWidget { bar: host } }
+ function test_codec_header_clears_on_disconnect() {
+  service.snapshot = Object.assign({}, service.snapshot, {find_device_id: "test"})
+  widget.popupOpen = true
+  widget.bluetoothCodec = "AAC"
+  var label = findChild(widget, "bluetoothCodecLabel")
+  verify(label.visible)
+  compare(label.text, "Bluetooth audio · AAC")
+  verify(label.x >= label.parent.width / 2)
+  service.connection = "disconnected"
+  compare(widget.bluetoothCodec, "")
+  verify(!label.visible)
+ }
  function test_features_use_model_labels_and_hide_unadvertised_raw_switches() {
   var features = BarModel.featureList({
    status:{product_id:"062014"},

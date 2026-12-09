@@ -18,6 +18,14 @@ BarWidget {
   readonly property string connection: budsService
     ? String(budsService.connection || "stopped") : "unavailable"
   readonly property var snapshot: budsService ? budsService.snapshot : null
+  readonly property string codecDeviceId: popupOpen && connection === "connected"
+    && snapshot?.session_connected === true
+    ? String(snapshot.find_device_id || "") : ""
+  property string bluetoothCodec: ""
+  onCodecDeviceIdChanged: {
+    bluetoothCodec = ""
+    codecProbe.running = false
+  }
   readonly property var presentation: BarModel.presentation(connection, snapshot)
   readonly property var ancOptions: BarModel.ancModes(snapshot)
   readonly property string currentAncMode: BarModel.currentAncMode(snapshot)
@@ -798,6 +806,39 @@ BarWidget {
     }
   }
 
+  // Probe only while the panel is open. Profile changes can replace the sink
+  // without changing the earbuds' Bluetooth connection.
+  Timer {
+    interval: 2000
+    repeat: true
+    running: root.codecDeviceId !== ""
+    triggeredOnStart: true
+    onTriggered: {
+      if (!codecProbe.running && root.codecDeviceId) {
+        codecProbe.targetDeviceId = root.codecDeviceId
+        codecProbe.command = ["python3",
+          root.budsService.localPath(Qt.resolvedUrl("scripts/audio_codec.py")),
+          codecProbe.targetDeviceId, String(root.snapshot.status?.product_id || "None")]
+        codecProbe.running = true
+      }
+    }
+  }
+
+  Process {
+    id: codecProbe
+    property string targetDeviceId: ""
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (root.codecDeviceId && codecProbe.targetDeviceId === root.codecDeviceId)
+          root.bluetoothCodec = text.trim()
+      }
+    }
+    onExited: function(exitCode) {
+      if (exitCode !== 0 && root.codecDeviceId && targetDeviceId === root.codecDeviceId)
+        root.bluetoothCodec = ""
+    }
+  }
+
   // Local fork: the panel is a KeyboardPanel, not a PopupCard. An xdg-popup
   // only receives key events after a click routes the focus through its
   // parent surface, so a name field inside it could not be typed into. The
@@ -861,17 +902,38 @@ BarWidget {
         spacing: Style.space(12)
 
         // The heading is the name the device carries.
-        Text {
-          id: headingText
+        Item {
           width: parent.width
-          textFormat: Text.PlainText
-          text: root.deviceName
-          color: root.bar.foreground
-          font.family: root.bar.fontFamily
-          font.pixelSize: Style.font.subtitle
-          font.bold: true
-          wrapMode: Text.Wrap
-          elide: Text.ElideRight
+          height: Math.max(headingText.implicitHeight, codecText.visible ? codecText.implicitHeight : 0)
+
+          Text {
+            id: headingText
+            width: parent.width - (codecText.visible ? codecText.width + Style.space(8) : 0)
+            textFormat: Text.PlainText
+            text: root.deviceName
+            color: root.bar.foreground
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.subtitle
+            font.bold: true
+            wrapMode: Text.Wrap
+            elide: Text.ElideRight
+          }
+
+          Text {
+            id: codecText
+            objectName: "bluetoothCodecLabel"
+            anchors.right: parent.right
+            anchors.baseline: headingText.baseline
+            width: Math.min(implicitWidth, parent.width / 2)
+            visible: root.bluetoothCodec !== ""
+            textFormat: Text.PlainText
+            text: "Bluetooth audio · " + root.bluetoothCodec
+            color: root.bar.foreground
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.bodySmall
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
+          }
         }
 
         Text {
