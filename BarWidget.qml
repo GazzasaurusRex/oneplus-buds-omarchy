@@ -29,6 +29,13 @@ BarWidget {
   readonly property var presentation: BarModel.presentation(connection, snapshot)
   readonly property var ancOptions: BarModel.ancModes(snapshot)
   readonly property string currentAncMode: BarModel.currentAncMode(snapshot)
+  readonly property string quickAncMode: ancOptions.some(option => option.value === "adaptive")
+    ? "adaptive" : "on"
+  readonly property bool quickAncAvailable: connection === "connected"
+    && snapshot?.session_connected === true
+    && ["off", "on", "adaptive", "transparency"].indexOf(snapshot?.status?.anc) !== -1
+    && ancOptions.some(option => option.value === "transparency")
+    && ancOptions.some(option => option.value === quickAncMode)
   readonly property var lastResponse: budsService ? budsService.lastResponse : null
   readonly property var eqStatus: snapshot ? snapshot.eq : null
   readonly property var eqPresets: BarModel.eqPresets(snapshot)
@@ -252,6 +259,7 @@ BarWidget {
     if (!customSelectionDirty) syncCustomSlotFromEq()
   }
   property bool hoverExpanded: false
+  readonly property bool tooltipHovered: hitArea.containsMouse && !popupOpen
   readonly property bool batteryExpanded: !vertical && presentation.label !== ""
     && (hoverExpanded || popupOpen)
 
@@ -265,7 +273,6 @@ BarWidget {
       customSelectionDirty = false
       syncCustomSlotFromEq()
       collapseTimer.stop()
-      requestWatchdog.stop()
       if (bar) bar.hideTooltip(root)
       // Local fork: load the feature switches and the bass engine level that
       // the phone app shows, so the panel starts with the real state. The
@@ -399,6 +406,7 @@ BarWidget {
     pendingMode = mode
     pendingKind = "anc"
     outcome = ""
+    requestWatchdog.restart()
   }
 
   function selectEq(value) {
@@ -638,6 +646,7 @@ BarWidget {
   onLastResponseChanged: {
     var response = lastResponse
     if (!response || Number(response.request_id) !== pendingRequestId) return
+    requestWatchdog.stop()
     pendingRequestId = -1
     pendingMode = ""
     var completedKind = pendingKind
@@ -792,13 +801,26 @@ BarWidget {
     id: hitArea
     anchors.fill: parent
     hoverEnabled: true
-    acceptedButtons: Qt.LeftButton
+    acceptedButtons: root.quickAncAvailable ? Qt.LeftButton | Qt.MiddleButton : Qt.LeftButton
     cursorShape: Qt.PointingHandCursor
-    onClicked: root.popupOpen = !root.popupOpen
+    onClicked: function(mouse) {
+      if (mouse.button === Qt.MiddleButton) {
+        if (root.quickAncAvailable) {
+          var current = root.snapshot.status.anc
+          root.selectAnc(current === "on" || current === "adaptive"
+            ? "transparency" : root.quickAncMode)
+        }
+      } else {
+        root.popupOpen = !root.popupOpen
+      }
+    }
     onEntered: {
       collapseTimer.stop()
       root.hoverExpanded = true
-      if (root.bar && !root.popupOpen) root.bar.showTooltip(root, root.presentation.tooltip)
+      if (root.bar && !root.popupOpen) {
+        var hint = root.quickAncAvailable ? "\nMiddle-click to toggle noise control" : ""
+        root.bar.showTooltip(root, root.presentation.tooltip + hint)
+      }
     }
     onExited: {
       collapseTimer.restart()

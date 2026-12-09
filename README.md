@@ -149,8 +149,11 @@ Pair and connect your earbuds through Omarchy's Bluetooth panel first. This plug
 does not pair devices or connect audio. Keep only one compatible device connected
 when using the bar; multi-device selection currently exists only in the CLI.
 
-Hover the earbuds icon to see available battery values. Click anywhere on the
-expanded widget to open the panel. Noise control and ANC strength appear only when
+Hover the earbuds icon to see available battery values. Left-click the widget to
+open the panel. Middle-click to toggle between Transparency and Adaptive
+(Standard on Buds Pro 4), or Noise cancellation on models without Adaptive.
+The shortcut is available when the connected earbuds report both modes as writable.
+Noise control and ANC strength appear only when
 supported. Selected controls reflect read-back state. A pending request is shown
 until verified; an acknowledgement alone never produces a success message.
 

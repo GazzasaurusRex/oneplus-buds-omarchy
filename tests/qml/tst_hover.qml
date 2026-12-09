@@ -772,6 +772,74 @@ TestCase {
   verify(widget.outcome.indexOf("not confirmed")!==-1)
   verify(curve.enabled)
  }
+ function test_middle_click_toggles_noise_control() {
+  var state = {
+   status:{model:"OnePlus Buds Pro 4", battery:{}, anc:"adaptive",
+    anc_level:"adaptive-more-noise"},
+   anc_modes:["adaptive","adaptive-more-noise","transparency","off"], session_connected:true
+  }
+  service.snapshot = state
+  mouseClick(widget, 5, 13, Qt.MiddleButton)
+  compare(service.ancRequest, "transparency")
+  verify(!widget.popupOpen)
+  verify(widget.pendingRequestId >= 0)
+
+  service.ancRequest = ""
+  mouseClick(widget, 5, 13, Qt.MiddleButton)
+  compare(service.ancRequest, "")
+
+  service.snapshot = Object.assign({}, state, {status:{anc:"transparency", battery:{}}})
+  service.lastResponse = {request_id:widget.pendingRequestId, ok:true, result:{verified:true}}
+  mouseClick(widget, 5, 13, Qt.MiddleButton)
+  compare(service.ancRequest, "adaptive")
+  service.lastResponse = {request_id:widget.pendingRequestId, ok:true, result:{verified:true}}
+
+  service.snapshot = Object.assign({}, service.snapshot, {anc_modes:["on","transparency"]})
+  mouseClick(widget, 5, 13, Qt.MiddleButton)
+  compare(service.ancRequest, "on")
+  service.lastResponse = {request_id:widget.pendingRequestId, ok:true, result:{verified:true}}
+
+  service.ancRequest = ""
+  service.snapshot = Object.assign({}, service.snapshot, {session_connected:false})
+  mouseClick(widget, 5, 13, Qt.MiddleButton)
+  compare(service.ancRequest, "")
+  service.snapshot = Object.assign({}, state, {anc_modes:["adaptive"]})
+  mouseClick(widget, 5, 13, Qt.MiddleButton)
+  compare(service.ancRequest, "")
+  mouseClick(widget, 5, 13, Qt.LeftButton)
+  verify(widget.popupOpen)
+ }
+
+ function test_three_middle_clicks_from_adaptive_standard_with_popup_closed() {
+  service.snapshot = ({
+   status:{model:"OnePlus Buds Pro 4", product_id:"067814", battery:{},
+    anc:"adaptive", anc_level:"adaptive"},
+   anc_modes:["off","transparency","adaptive","adaptive-less-noise","adaptive-more-noise"],
+   session_connected:true
+  })
+
+  for (var mode of ["transparency", "adaptive", "transparency"]) {
+   verify(widget.quickAncAvailable)
+   compare(widget.pendingRequestId, -1)
+   service.ancRequest = ""
+   mouseClick(widget, 5, 13, Qt.MiddleButton)
+   compare(service.ancRequest, mode)
+   verify(!widget.popupOpen)
+   var requestId = widget.pendingRequestId
+   verify(requestId >= 0)
+
+   var status = Object.assign({}, service.snapshot.status, {
+    anc:mode, anc_level:mode === "adaptive" ? "adaptive" : null
+   })
+   service.snapshot = Object.assign({}, service.snapshot, {status:status})
+   service.lastResponse = {command:"set_anc", request_id:requestId, ok:true,
+    result:{anc:status.anc, anc_level:status.anc_level, verified:true}}
+   compare(widget.pendingRequestId, -1)
+   compare(widget.currentAncMode, mode)
+  }
+  compare(service.queuedRequests.length, 0)
+ }
+
  function test_adaptive_anc_routes_through_panel_service() {
   service.snapshot = ({
    status:{model:"OnePlus Buds 4",product_id:"065414",battery:{},anc:"adaptive",anc_level:null},
