@@ -177,10 +177,15 @@ Item {
     return request("set_eq", { preset: String(preset || "") })
   }
 
-  function setCustomEq(entryId, gains, deviceId) {
+  function setCustomEq(entryId, gains, deviceId, frequencies) {
     var params = { entry_id: Number(entryId), gains_db: gains }
     if (deviceId) params.device_id = String(deviceId)
+    if (frequencies) params.frequencies_hz = frequencies
     return request("set_custom_eq", params)
+  }
+
+  function customEqBackup(command, path, entryId, deviceId) {
+    return request(command, {path: localPath(path), entry_id: entryId, device_id: deviceId})
   }
 
   function createCustomEq(name, deviceId) {

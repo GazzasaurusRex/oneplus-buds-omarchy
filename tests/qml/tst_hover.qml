@@ -14,6 +14,8 @@ TestCase {
   property int nextId: 1
   property int eqStatusCalls: 0
   property var customRequest: null
+  property var eqBackupRequest: null
+  property var restoreFrequencies: null
   property var customRequests: []
   property var profileRequests: []
   property int reportRequests: 0
@@ -50,9 +52,14 @@ TestCase {
   }
   function eqStatus() { eqStatusCalls++; return nextId++ }
   function setEq(value) { return nextId++ }
-  function setCustomEq(entryId, gains, deviceId) {
+  function setCustomEq(entryId, gains, deviceId, frequencies) {
+   restoreFrequencies = frequencies || null
    customRequest = ({entry_id: entryId, gains: gains, device_id:deviceId || ""})
    customRequests = customRequests.concat([customRequest]); return nextId++
+  }
+  function customEqBackup(command, path, entryId, deviceId) {
+   eqBackupRequest = {command:command, path:path, entryId:entryId, deviceId:deviceId}
+   return nextId++
   }
   function createCustomEq(name, deviceId) {
    profileRequests = profileRequests.concat([{action:"create", name:name, device_id:deviceId || ""}])
@@ -1096,6 +1103,31 @@ TestCase {
   wait(0)
   compare(widget.profileNameMode, "")
   compare(service.profileRequests.length, 2)
+ }
+
+ function test_custom_eq_backup_preview_requires_explicit_restore() {
+  service.eqBackupRequest = null
+  service.restoreFrequencies = null
+  service.snapshot = {status:{model:"Pro 4", battery:{}}, anc_modes:[], capabilities:["eq"],
+   session_connected:true, custom_eq_write_verified:true, find_device_id:"buds-1",
+   eq:{current_id:4, presets:[], custom_entries:[{eq_id:4, name:"Custom", min_gain_db:-6,
+    max_gain_db:6, bands:[{frequency_hz:62, gain_db:0}]}]}}
+  widget.popupOpen = true
+  service.lastResponse = {request_id:widget.pendingRequestId, ok:true, result:{}}
+  widget.customEqExpanded = true
+  widget.eqBackupTarget = {entryId:4, deviceId:"buds-1", command:"preview_custom_eq"}
+  widget.requestEqBackup("file:///tmp/curve.json")
+  compare(service.eqBackupRequest.command, "preview_custom_eq")
+  service.lastResponse = {request_id:widget.pendingRequestId, ok:true,
+   result:{profile_name:"Backup", frequencies_hz:[62], gains_db:[3]}}
+  compare(widget.eqBackupPreview.profile_name, "Backup")
+  compare(service.customRequests.length, 0)
+  widget.restoreEqBackup()
+  compare(service.customRequests.length, 1)
+  compare(service.customRequest.entry_id, 4)
+  compare(service.customRequest.gains[0], 3)
+  compare(service.restoreFrequencies[0], 62)
+  verify(widget.eqBackupPreview === null)
  }
 
  function test_custom_eq_dropdown_keeps_the_selection_and_delete_asks_first() {

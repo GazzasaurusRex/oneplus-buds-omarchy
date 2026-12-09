@@ -177,6 +177,12 @@ BarWidget {
   readonly property string customEqDeviceKey: snapshot && snapshot.find_device_id
     ? String(snapshot.find_device_id) : ""
   property bool customEqExpanded: false
+  property var eqBackupTarget: null
+  property var eqBackupPreview: null
+  readonly property bool eqBackupTargetMatches: !!(eqBackupTarget && selectedCustom
+    && eqBackupTarget.entryId === selectedCustom.eq_id
+    && eqBackupTarget.deviceId === customEqDeviceKey)
+  onEqBackupTargetMatchesChanged: if (!eqBackupTargetMatches) eqBackupPreview = null
   // Local fork: the profile dropdown turns into a name field while a profile
   // is created or renamed, the way the phone app does it.
   property string profileNameMode: ""
@@ -457,14 +463,14 @@ BarWidget {
     requestWatchdog.restart()
   }
 
-  function saveCustomEq(entryId, gains, deviceKey) {
+  function saveCustomEq(entryId, gains, deviceKey, frequencies) {
     if (!selectedCustom || selectedCustom.eq_id !== entryId || !customEqExpanded
         || !budsService || connection !== "connected" || pendingRequestId >= 0
         || !snapshot || snapshot.session_connected !== true
         || snapshot.custom_eq_write_verified !== true || deviceKey !== customEqDeviceKey
         || (Array.isArray(snapshot.eq_writable_custom_ids)
             && snapshot.eq_writable_custom_ids.indexOf(entryId) === -1)) return
-    var requestId = budsService.setCustomEq(entryId, gains.slice(), deviceKey)
+    var requestId = budsService.setCustomEq(entryId, gains.slice(), deviceKey, frequencies)
     if (requestId === null) {
       outcome = "Could not start request"
       customCurve.settle()
@@ -475,6 +481,42 @@ BarWidget {
     pendingMode = selectedCustom.name
     outcome = ""
     requestWatchdog.restart()
+  }
+
+  function openEqBackupDialog(exporting) {
+    if (!selectedCustom || !customEqDeviceKey || pendingRequestId >= 0) return
+    eqBackupPreview = null
+    eqBackupTarget = {entryId: selectedCustom.eq_id, deviceId: customEqDeviceKey,
+      command: exporting ? "export_custom_eq" : "preview_custom_eq"}
+    eqBackupDialog.fileMode = exporting ? FileDialog.SaveFile : FileDialog.OpenFile
+    if (exporting) {
+      var name = selectedCustom.name.replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 60)
+      var folder = String(eqBackupDialog.currentFolder || "")
+      eqBackupDialog.selectedFile = folder + (folder.endsWith("/") ? "" : "/")
+        + (name || "custom-eq") + ".json"
+    }
+    eqBackupDialog.open()
+  }
+
+  function requestEqBackup(file) {
+    if (!eqBackupTargetMatches || !budsService || connection !== "connected"
+        || snapshot?.session_connected !== true || pendingRequestId >= 0) return
+    var requestId = budsService.customEqBackup(eqBackupTarget.command, String(file),
+      eqBackupTarget.entryId, eqBackupTarget.deviceId)
+    if (requestId === null) { outcome = "Could not open EQ backup request"; return }
+    pendingRequestId = requestId
+    pendingKind = eqBackupTarget.command
+    pendingMode = "EQ backup"
+    outcome = ""
+    requestWatchdog.restart()
+  }
+
+  function restoreEqBackup() {
+    if (!eqBackupTargetMatches || !eqBackupPreview || !customCurve.enabled) return
+    var preview = eqBackupPreview
+    eqBackupPreview = null
+    saveCustomEq(eqBackupTarget.entryId, preview.gains_db, eqBackupTarget.deviceId,
+      preview.frequencies_hz)
   }
 
   function activateCustomSlot(index) {
@@ -698,7 +740,15 @@ BarWidget {
     if (completedKind === "custom_eq_delete" && response.ok === true)
       cancelDeleteCustomProfile()
     if (response.ok === true) {
-      if (completedKind === "custom_eq" && (!response.result || response.result.verified !== true)) {
+      if (completedKind === "export_custom_eq") {
+        outcome = "EQ backup saved"
+      } else if (completedKind === "preview_custom_eq" && eqBackupTargetMatches) {
+        eqBackupPreview = response.result
+        outcome = ""
+        Qt.callLater(function() {
+          if (eqBackupPreviewPanel.visible) panelScroll.reveal(eqBackupPreviewPanel)
+        })
+      } else if (completedKind === "custom_eq" && (!response.result || response.result.verified !== true)) {
         outcome = "EQ change was not confirmed by earbuds"
       } else if (completedKind === "hold_cycle" && (!response.result || response.result.verified !== true)) {
         outcome = "Hold cycle was not confirmed by earbuds"
@@ -1347,6 +1397,90 @@ BarWidget {
                 onEditingStarted: root.customSelectionDirty = true
                 onReleased: function(entryId, values, deviceKey) {
                   root.saveCustomEq(entryId, values, deviceKey)
+                }
+              }
+
+              Row {
+                width: parent.width
+                spacing: Style.space(5)
+                visible: root.customEqExpanded && root.selectedCustom !== null
+                  && typeof root.budsService?.customEqBackup === "function"
+
+                Button {
+                  width: (parent.width - parent.spacing) / 2
+                  text: "Export"
+                  foreground: root.bar.foreground
+                  background: root.bar.background
+                  fontFamily: root.bar.fontFamily
+                  enabled: root.connection === "connected" && root.customEqDeviceKey !== ""
+                    && root.snapshot?.session_connected === true && root.pendingRequestId < 0
+                  onClicked: root.openEqBackupDialog(true)
+                }
+
+                Button {
+                  width: (parent.width - parent.spacing) / 2
+                  text: "Import"
+                  foreground: root.bar.foreground
+                  background: root.bar.background
+                  fontFamily: root.bar.fontFamily
+                  enabled: customCurve.enabled && root.customEqDeviceKey !== ""
+                  onClicked: root.openEqBackupDialog(false)
+                }
+              }
+
+              Column {
+                id: eqBackupPreviewPanel
+                width: parent.width
+                spacing: Style.space(5)
+                visible: root.customEqExpanded && root.eqBackupTargetMatches && !!root.eqBackupPreview
+
+                Text {
+                  width: parent.width
+                  text: root.eqBackupPreview && root.selectedCustom
+                    ? "Restore " + (root.eqBackupPreview.profile_name || "backup")
+                      + " into " + root.selectedCustom.name + "?" : ""
+                  textFormat: Text.PlainText
+                  color: root.bar.foreground
+                  font.family: root.bar.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                  wrapMode: Text.Wrap
+                }
+
+                Text {
+                  width: parent.width
+                  text: root.eqBackupPreview && root.selectedCustom
+                    ? root.eqBackupPreview.frequencies_hz.map(function(hz, i) {
+                      var current = root.selectedCustom.bands[i]?.gain_db
+                      return hz + " Hz  " + (current ?? "?") + " → "
+                        + root.eqBackupPreview.gains_db[i] + " dB"
+                    }).join("   ·   ") : ""
+                  textFormat: Text.PlainText
+                  color: root.bar.foreground
+                  font.family: root.bar.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                  wrapMode: Text.Wrap
+                }
+
+                Row {
+                  width: parent.width
+                  spacing: Style.space(5)
+                  Button {
+                    width: (parent.width - parent.spacing) / 2
+                    text: "Restore curve"
+                    foreground: root.bar.foreground
+                    background: root.bar.background
+                    fontFamily: root.bar.fontFamily
+                    enabled: customCurve.enabled
+                    onClicked: root.restoreEqBackup()
+                  }
+                  Button {
+                    width: (parent.width - parent.spacing) / 2
+                    text: "Cancel"
+                    foreground: root.bar.foreground
+                    background: root.bar.background
+                    fontFamily: root.bar.fontFamily
+                    onClicked: root.eqBackupPreview = null
+                  }
                 }
               }
 
@@ -2079,6 +2213,16 @@ BarWidget {
         }
       }
     }
+  }
+
+  FileDialog {
+    id: eqBackupDialog
+    title: fileMode === FileDialog.SaveFile ? "Back up custom EQ" : "Open custom EQ backup"
+    options: FileDialog.DontUseNativeDialog | FileDialog.DontConfirmOverwrite
+    currentFolder: reportFileDialog.currentFolder
+    defaultSuffix: "json"
+    nameFilters: ["EQ backups (*.json)"]
+    onAccepted: root.requestEqBackup(selectedFile)
   }
 
   FileDialog {

@@ -273,6 +273,32 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(response["error"]["code"], "invalid_parameters")
         self.assertEqual(controller.custom_targets, [])
 
+    def test_custom_eq_backup_preview_checks_target_and_never_writes_the_curve(self):
+        controller = FakeController()
+        device_id = "a" * 64
+        controller.current_snapshot = replace(EQ_SNAPSHOT, find_device_id=device_id)
+        bridge = BudsFrontendBridge(lambda _event: None, controller=controller)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "custom.json"
+            params = {"entry_id": 4, "device_id": device_id, "path": str(path)}
+            self.assertTrue(bridge.execute("export_custom_eq", params)["ok"])
+            original = path.read_text(encoding="utf-8")
+            self.assertNotIn(DEVICE.address, original)
+            self.assertFalse(bridge.execute("export_custom_eq", params)["ok"])
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+            result = bridge.execute("preview_custom_eq", params)
+            self.assertEqual(result["result"], {
+                "profile_name": "Custom", "frequencies_hz": [62], "gains_db": [3],
+            })
+            for changes in ({"product_id": "067814"}, {"frequencies_hz": [125]},
+                            {"gains_db": [7]}, {"gains_db": [True]}, {"version": True}):
+                path.write_text(json.dumps(json.loads(original) | changes), encoding="utf-8")
+                self.assertFalse(bridge.execute("preview_custom_eq", params)["ok"])
+            path.write_text(original, encoding="utf-8")
+            invalid_target = params | {"device_id": "b" * 64}
+            self.assertFalse(bridge.execute("preview_custom_eq", invalid_target)["ok"])
+        self.assertEqual(controller.custom_targets, [])
+
     def test_verified_response_does_not_reacquire_snapshot_during_recovery(self):
         controller = FakeController()
         with patch.object(controller, 'snapshot', side_effect=AssertionError('second lock acquisition')):

@@ -173,6 +173,14 @@ their hardware-tested factory presets and, where verified, controls generated
 from returned custom-band definitions. Changes are written to the earbuds and
 persist independently of the Linux audio route—no system-wide software EQ is
 installed or configured.
+
+Expand **Custom EQ** and choose **Export** to save the selected profile
+as a JSON file. To restore it, select an existing writable custom profile and
+use **Import**. Review the gain changes before choosing **Restore
+curve**. The backup must match the earbud model and band frequencies. Restoring
+changes the selected profile's gains and keeps its name. Backup files include
+the source profile name, model, frequencies, and gains.
+
 The tested Pro 2 firmware labels its presets Balanced, Bass, Serenade, Bold, and
 Hans Zimmer Soundscape Tuning; the original Buds Pro retains its own four names.
 

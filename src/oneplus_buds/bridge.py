@@ -9,6 +9,7 @@ from typing import TypeAlias
 
 from .availability import Availability
 from .controller import BudsController
+from .eq_backup import backup_target, preview_backup, write_backup
 from .case_battery import CaseBatteryCache, default_cache_directory
 from .timing import AncRequestError
 from .models import ControllerSnapshot, ControlResult, EqControlResult
@@ -177,9 +178,8 @@ class BudsFrontendBridge:
                 result = self._serialize_eq_control(control)
                 self._on_snapshot(self.controller.snapshot())
             elif command == "set_custom_eq":
-                self._require_parameters(command, params,
-                    {"entry_id", "gains_db", "device_id"} if "device_id" in params
-                    else {"entry_id", "gains_db"})
+                optional = {key for key in ("device_id", "frequencies_hz") if key in params}
+                self._require_parameters(command, params, {"entry_id", "gains_db"} | optional)
                 entry_id, gains = params["entry_id"], params["gains_db"]
                 if not isinstance(entry_id, int) or isinstance(entry_id, bool):
                     raise ValueError("set_custom_eq parameter 'entry_id' must be an integer")
@@ -191,11 +191,25 @@ class BudsFrontendBridge:
                 if "device_id" in params and (not isinstance(device_id, str)
                         or re.fullmatch(r"[0-9a-f]{64}", device_id) is None):
                     raise ValueError("set_custom_eq device_id must be a snapshot device token")
+                frequencies = params.get("frequencies_hz")
+                if "frequencies_hz" in params and (device_id is None or not isinstance(frequencies, list)
+                        or len(frequencies) != len(gains)
+                        or any(type(hz) is not int or not 0 < hz <= 0xFFFF for hz in frequencies)):
+                    raise ValueError("Restore requires a device token and valid EQ frequencies")
                 control = self.controller.set_custom_eq(entry_id, tuple(gains),
-                    **({"device_id": device_id} if device_id is not None else {}))
+                    **({"device_id": device_id} if device_id is not None else {}),
+                    **({"frequencies_hz": tuple(frequencies)} if frequencies is not None else {}))
                 self.controller.eq_status()
                 result = self._serialize_eq_control(control)
                 self._on_snapshot(self.controller.snapshot())
+            elif command in ("export_custom_eq", "preview_custom_eq"):
+                self._require_parameters(command, params, {"entry_id", "device_id", "path"})
+                status, entry = backup_target(self.controller.snapshot(), params["device_id"], params["entry_id"])
+                if command == "export_custom_eq":
+                    write_backup(params["path"], status, entry)
+                    result = {"saved": True}
+                else:
+                    result = preview_backup(params["path"], status, entry)
             elif command == "create_custom_eq":
                 self._require_parameters(command, params,
                     {"name", "device_id"} if "device_id" in params else {"name"})

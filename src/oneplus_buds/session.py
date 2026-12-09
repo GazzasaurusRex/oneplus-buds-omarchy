@@ -384,7 +384,8 @@ class OpoSession:
         except (OSError, RuntimeError) as error:
             raise RuntimeError("EQ session request failed: " + str(error)) from error
 
-    def set_custom_eq(self, entry_id: int, gains_db: tuple[int, ...]) -> tuple[EqControlResult, EventBatch]:
+    def set_custom_eq(self, entry_id: int, gains_db: tuple[int, ...], *,
+                      frequencies_hz: tuple[int, ...] | None = None) -> tuple[EqControlResult, EventBatch]:
         """Update an existing device-declared custom curve; never invent a layout."""
         self._require_eq_session(write="custom_eq")
         eq = self.profile.eq
@@ -396,6 +397,8 @@ class OpoSession:
         entry = next((item for item in before.custom_entries if item.eq_id == entry_id), None)
         if entry is None:
             raise ValueError("custom EQ id was not declared by the connected earbuds")
+        if frequencies_hz is not None and frequencies_hz != tuple(band.frequency_hz for band in entry.bands):
+            raise ValueError("The selected profile's EQ bands changed. Preview the backup again")
         payload = encode_eq_detail_payload(entry, gains_db)
         events = list(initial.events)
         ignored = initial.ignored_frames

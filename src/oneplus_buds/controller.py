@@ -205,7 +205,8 @@ class BudsController:
             return result
 
     def set_custom_eq(self, entry_id: int, gains_db: tuple[int, ...], *,
-                      device_id: str | None = None) -> EqControlResult:
+                      device_id: str | None = None,
+                      frequencies_hz: tuple[int, ...] | None = None) -> EqControlResult:
         with self._lock:
             self._require_running()
             intended_key = self._find_key()
@@ -216,7 +217,8 @@ class BudsController:
             if intended_key is not None and intended_key != self._find_key():
                 raise ValueError("Selected earbuds changed; EQ command was not sent")
             try:
-                result, batch = cast(OpoSession, self._session).set_custom_eq(entry_id, gains_db)
+                result, batch = cast(OpoSession, self._session).set_custom_eq(entry_id, gains_db,
+                    **({"frequencies_hz": frequencies_hz} if frequencies_hz is not None else {}))
             except ValueError:
                 raise
             except (OSError, RuntimeError):

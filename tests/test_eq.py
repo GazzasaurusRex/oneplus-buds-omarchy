@@ -225,6 +225,18 @@ class EqSessionTests(unittest.TestCase):
         commands = [call.args[0] for call in session._transport.request.call_args_list]
         self.assertEqual(commands.count(SET_EQ_DETAIL), 1)
 
+    def test_restore_rechecks_band_frequencies_before_writing(self):
+        session = self.session("065414")
+        session._transport.request.side_effect = [
+            Frame(RESPONSE_EQ, 1, b"\x00\x04"),
+            Frame(RESPONSE_EQ_ALL, 2, EQ_PAYLOAD),
+        ]
+        with self.assertRaisesRegex(ValueError, "bands changed"):
+            session.set_custom_eq(5, (0, 0, 0, 0, 0, 0),
+                                  frequencies_hz=(1, 2, 3, 4, 5, 6))
+        self.assertEqual([call.args[0] for call in session._transport.request.call_args_list],
+                         [QUERY_EQ, QUERY_EQ_ALL])
+
     def test_buds_4_factory_preset_write_is_authorized_and_verified(self):
         session = self.session("065414")
         session._transport.request.side_effect = [
