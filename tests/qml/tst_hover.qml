@@ -29,6 +29,8 @@ TestCase {
   property var bassRequests: []
   property var pluginUpdate: ({available:false,view_url:"",
    manual_command:"omarchy plugin update oneplus-buds.control"})
+  property int updateCheckRequests: 0
+  function startPluginUpdateCheck() { updateCheckRequests++ }
   function setFeatureSwitch(feature, enabled) {
    featureRequests = featureRequests.concat([{feature:feature, enabled:enabled}])
    return nextId++
@@ -193,9 +195,11 @@ TestCase {
    find_state:state,find_device_id:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
  }
  function test_plugin_update_notice_states() {
+  var requestsBefore = service.updateCheckRequests
   service.snapshot = ({status:{model:"Test buds",battery:{}},anc_modes:[],capabilities:[],
    compatibility:"verified",session_connected:true})
   widget.popupOpen = true
+  compare(service.updateCheckRequests, requestsBefore + 1)
   var notice = findChild(widget, "pluginUpdateNotice")
   verify(notice !== null)
   verify(!notice.visible) // current install

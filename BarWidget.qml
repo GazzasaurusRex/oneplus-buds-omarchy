@@ -271,6 +271,7 @@ BarWidget {
 
   onPopupOpenChanged: {
     if (popupOpen) {
+      if (budsService) budsService.startPluginUpdateCheck()
       customEqExpanded = false
       touchControlsExpanded = false
       resetHoldCycleDraft()

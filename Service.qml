@@ -22,6 +22,7 @@ Item {
   // object, killed process). Restart it with a backoff instead of staying dead.
   property int restartAttempt: 0
   property int restartDelayMs: 1000
+  property double lastPluginUpdateCheckMs: 0
   property var pluginUpdate: ({
     eligible: false, available: false, view_url: "",
     manual_command: "omarchy plugin update oneplus-buds.control", commits_behind: 0
@@ -91,10 +92,14 @@ Item {
   }
 
   function startPluginUpdateCheck() {
-    if (!stopping && !updateCheck.running && updateHelperPath && pluginRoot) {
-      updateCheck.command = [updateHelperPath, pluginRoot]
-      updateCheck.running = true
-    }
+    if (stopping || updateCheck.running || !updateHelperPath || !pluginRoot) return
+    var now = Date.now()
+    var elapsed = now - lastPluginUpdateCheckMs
+    if (elapsed >= 0 && elapsed < 60000) return
+    lastPluginUpdateCheckMs = now
+    updateCheckInterval.restart()
+    updateCheck.command = [updateHelperPath, pluginRoot]
+    updateCheck.running = true
   }
 
   function handlePluginUpdate(line) {
@@ -248,6 +253,7 @@ Item {
     stopping = true
     restartTimer.stop()
     updateCheckDelay.stop()
+    updateCheckInterval.stop()
     updateCheck.running = false
     helper.running = false
   }
@@ -270,8 +276,16 @@ Item {
     repeat: false
     onTriggered: root.startPluginUpdateCheck()
   }
+  Timer {
+    id: updateCheckInterval
+    objectName: "pluginUpdateInterval"
+    interval: 15 * 60 * 1000
+    repeat: true
+    onTriggered: root.startPluginUpdateCheck()
+  }
   Process {
     id: updateCheck
+    objectName: "pluginUpdateProcess"
     command: []
     stdout: SplitParser {
       onRead: function(line) { root.handlePluginUpdate(line) }

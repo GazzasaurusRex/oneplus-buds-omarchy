@@ -117,8 +117,10 @@ your existing Omarchy graphical session. Do not start another Quickshell instanc
 See [publication notes](docs/publication.md) for release and marketplace status.
 Installation has no dependency hook, so run the dependency check before enabling.
 
-For a Git-managed install at the standard plugin path, the service performs one
-quiet `git fetch origin HEAD` shortly after it starts. A notice is shown only
+For a Git-managed install at the standard plugin path, the service checks for
+updates shortly after startup, every 15 minutes while running, and when you open
+the popup if the last check started at least a minute ago. It checks with a
+quiet `git fetch origin HEAD`. A notice is shown only
 when the checkout is clean, behind that fetched commit, and can fast-forward.
 The plugin never merges or installs an update. For GitHub origins, **View
 changes** opens a comparison in that origin (including forks); for local and

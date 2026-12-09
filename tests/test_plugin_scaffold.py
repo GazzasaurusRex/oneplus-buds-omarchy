@@ -58,7 +58,7 @@ class PluginScaffoldTests(unittest.TestCase):
         self.assertIn('parent / "src"', contents)
         self.assertIn("oneplus_buds.bridge_host import main", contents)
 
-    def test_service_owns_one_bidirectional_helper_and_one_shot_update_check(self):
+    def test_service_owns_one_bidirectional_helper_and_one_update_process(self):
         service = (ROOT / "Service.qml").read_text()
         self.assertEqual(service.count("Process {"), 2)
         self.assertIn("stdinEnabled: true", service)
