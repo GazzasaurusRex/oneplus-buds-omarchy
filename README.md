@@ -1,7 +1,7 @@
 # OnePlus Buds Control for Omarchy
 
-A native Omarchy bar widget and Linux backend for OnePlus earbuds. Check battery
-levels and change noise control from a compact, theme-aware panel.
+A native Omarchy bar widget for OnePlus earbuds. See battery levels and the
+active Bluetooth codec, switch noise modes from the bar, and manage earbud EQ.
 
 ![OnePlus Buds Pro 4 panel on Omarchy](preview.png)
 
@@ -14,10 +14,13 @@ yet. This is an independent project, unaffiliated with OnePlus or OPPO.
 ## What works
 
 - Automatic selection of one connected compatible OnePlus/OPPO device.
-- Connection status, left/right battery, case battery when returned, and firmware.
+- Connection status, battery levels, firmware, and the active codec when PipeWire reports it.
+- Optional low-battery desktop alerts for each earbud.
 - Read-back-verified ANC On, Off, Transparency and profile-supported strengths.
+- Middle-click shortcut for Transparency and the connected model’s noise cancellation mode.
 - Model-correct native earbud EQ presets on supported profiles, plus
-  device-defined custom EQ on supported models.
+  custom EQ with JSON export and a per-band restore preview where supported.
+- Update notices for standard Git installs, refreshed while the shell is running.
 - Icon-only idle widget; hover reveals known batteries, with delayed collapse.
 - Responsive panel with full-width device status, balanced ANC/EQ columns when
   space permits, and a compact scrolling fallback on narrow displays.
@@ -158,6 +161,8 @@ The shortcut is available when the connected earbuds report both modes as writab
 Noise control and ANC strength appear only when
 supported. Selected controls reflect read-back state. A pending request is shown
 until verified; an acknowledgement alone never produces a success message.
+The header shows the active Bluetooth codec for the connected earbuds when
+PipeWire reports one.
 
 Use **Low battery alerts** in the popup to turn on desktop notifications at 10%,
 15%, or 20%. The setting defaults to Off and is saved across shell restarts.
