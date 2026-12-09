@@ -1029,6 +1029,7 @@ BarWidget {
             anchors.verticalCenter: parent.verticalCenter
             text: "Low battery alerts"
             textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignRight
             color: root.bar.foreground
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.bodySmall
