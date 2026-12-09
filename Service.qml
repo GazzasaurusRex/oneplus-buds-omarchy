@@ -1,5 +1,8 @@
 import QtQuick
+import QtCore
+import Quickshell
 import Quickshell.Io
+import "BarModel.js" as BarModel
 import "BridgeModel.js" as BridgeModel
 
 Item {
@@ -11,6 +14,10 @@ Item {
   property int nextRequestId: 1
   property bool stopping: false
   property var lifecycleObservations: []
+  property var lowBatteryNotified: Object.create(null)
+  readonly property string notificationExecutable: localPath(StandardPaths.findExecutable("notify-send"))
+  readonly property bool batteryAlertsSupported: notificationExecutable !== ""
+  readonly property int batteryAlertThreshold: batterySettings.threshold
   // The helper is a child process that can die (driver error, vanished D-Bus
   // object, killed process). Restart it with a backoff instead of staying dead.
   property int restartAttempt: 0
@@ -42,6 +49,33 @@ Item {
   readonly property var snapshot: state.snapshot || null
   readonly property var lastResponse: state.lastResponse || null
   readonly property string lastError: String(state.lastError || "")
+
+  Settings {
+    id: batterySettings
+    location: String(StandardPaths.writableLocation(StandardPaths.ConfigLocation))
+      + "/omarchy/oneplus-buds-control.ini"
+    category: "BatteryAlerts"
+    property int threshold: 0
+  }
+
+  function setBatteryAlertThreshold(threshold) {
+    if ([0, 10, 15, 20].indexOf(threshold) === -1 || threshold === batterySettings.threshold) return
+    lowBatteryNotified = Object.create(null)
+    batterySettings.threshold = threshold
+  }
+
+  function checkLowBattery() {
+    if (!batteryAlertsSupported || batteryAlertThreshold === 0 || connection !== "connected"
+        || snapshot?.session_connected !== true || !snapshot.find_device_id) return
+    var device = snapshot.find_device_id
+    var notified = lowBatteryNotified[device] || {}
+    lowBatteryNotified[device] = notified
+    var alerts = BarModel.lowBatteryAlerts(snapshot, batteryAlertThreshold, notified)
+    if (alerts.length) {
+      Quickshell.execDetached([notificationExecutable, "--app-name=OnePlus Buds Control",
+        "--icon=battery-low", "Earbud battery low", alerts.join("\n")])
+    }
+  }
 
   function localPath(url) {
     var value = String(url || "")
@@ -100,6 +134,7 @@ Item {
     }
     var previous = state
     state = BridgeModel.applyMessage(state, parsed.message)
+    if (parsed.message.type === "snapshot") checkLowBattery()
     if (state.connection !== previous.connection)
       observeLifecycle("frontend_" + state.connection, null)
     // A working connection resets the restart backoff.

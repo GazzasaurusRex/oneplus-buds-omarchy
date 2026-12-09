@@ -169,6 +169,37 @@ if (model.ancGroups({anc_modes: ["auto"]})[0].title !== "ANC strength") process.
         )
 
     @unittest.skipUnless(shutil.which("node"), "node is needed for JavaScript model tests")
+    def test_low_battery_alerts_track_each_earbud_until_it_recovers(self):
+        script = r'''
+const assert = require('node:assert/strict');
+const model = require(process.argv[1]);
+const notified = {};
+const check = (battery, threshold = 15, connected = true, flags = notified) =>
+  model.lowBatteryAlerts({session_connected: connected, status: {battery}}, threshold, flags);
+const level = percentage => ({percentage});
+const both = {left: level(15), right: level(10)};
+assert.deepEqual(check(both, 0), []);
+assert.deepEqual(check(both, 15, false), []);
+assert.deepEqual(check({left: {...level(15), charging: true},
+  right: {...level(10), last_known: true}, case: level(1)}), []);
+assert.deepEqual(check({left: level(-1), right: level('10')}), []);
+assert.deepEqual(check({left: level(15), right: level(18)}), ['Left earbud: 15%']);
+assert.deepEqual(check(both), ['Right earbud: 10%']);
+assert.deepEqual(check(both), []);
+assert.deepEqual(check({}, 15, false), []);
+assert.deepEqual(check(both), []);
+assert.deepEqual(check({left: {...level(16), charging: true}}), []);
+assert.deepEqual(check(both), ['Left earbud: 15%']);
+assert.deepEqual(check(both, 15, true, {}), ['Left earbud: 15%', 'Right earbud: 10%']);
+'''
+        subprocess.run(
+            ["node", "-e", script, str(ROOT / "BarModel.js")],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    @unittest.skipUnless(shutil.which("node"), "node is needed for JavaScript model tests")
     def test_bridge_model_parses_and_reduces_messages(self):
         script = r'''
 const model = require(process.argv[1]);

@@ -967,6 +967,40 @@ BarWidget {
           font.pixelSize: Style.font.bodySmall
           wrapMode: Text.Wrap
         }
+
+        Row {
+          width: parent.width
+          spacing: Style.space(8)
+          visible: root.budsService?.batteryAlertsSupported === true
+
+          Text {
+            width: Math.max(0, parent.width - batteryAlertSelect.width - parent.spacing)
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Low battery alerts"
+            textFormat: Text.PlainText
+            color: root.bar.foreground
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.bodySmall
+            wrapMode: Text.Wrap
+          }
+
+          Dropdown {
+            id: batteryAlertSelect
+            objectName: "batteryAlertSelect"
+            width: Math.min(parent.width / 2, Style.space(100))
+            showLabel: false
+            foreground: root.bar.foreground
+            fontFamily: root.bar.fontFamily
+            options: [{value:"0", label:"Off"}, {value:"10", label:"10%"},
+              {value:"15", label:"15%"}, {value:"20", label:"20%"}]
+            value: String(root.budsService?.batteryAlertThreshold || 0)
+            onChanged: function(selectedValue) {
+              root.budsService.setBatteryAlertThreshold(Number(selectedValue))
+              value = Qt.binding(function() { return String(root.budsService?.batteryAlertThreshold || 0) })
+            }
+          }
+        }
+
         Item {
           id: controlSections
           width: parent.width

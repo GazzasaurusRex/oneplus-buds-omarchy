@@ -71,6 +71,9 @@ TestCase {
   function saveDiagnosticReport(path) { reportRequests++; reportPath = path; return nextId++ }
   property string ancRequest: ""
   function setAnc(value) { ancRequest = value; return nextId++ }
+  property bool batteryAlertsSupported: false
+  property int batteryAlertThreshold: 0
+  function setBatteryAlertThreshold(value) { batteryAlertThreshold = value }
  }
  QtObject {
   id: host
@@ -88,6 +91,20 @@ TestCase {
  }
  BarWidget { id: widget; bar: host; x: 200; y: 20; width: implicitWidth; height: implicitHeight }
  Component { id: anotherWidget; BarWidget { bar: host } }
+ function test_low_battery_alert_selection() {
+  widget.popupOpen = true
+  var selector = findChild(widget, "batteryAlertSelect")
+  verify(!selector.visible)
+  service.batteryAlertsSupported = true
+  verify(selector.visible)
+  compare(selector.currentLabel(), "Off")
+  selector.select("15")
+  compare(service.batteryAlertThreshold, 15)
+  compare(selector.currentLabel(), "15%")
+  service.batteryAlertThreshold = 0
+  compare(selector.currentLabel(), "Off")
+ }
+
  function test_codec_header_clears_on_disconnect() {
   service.snapshot = Object.assign({}, service.snapshot, {find_device_id: "test"})
   widget.popupOpen = true
@@ -129,6 +146,8 @@ TestCase {
   service.lastResponse = null
   service.eqStatusCalls = 0
   service.ancRequest = ""
+  service.batteryAlertsSupported = false
+  service.batteryAlertThreshold = 0
   service.customRequest = null
   service.customRequests = []
    service.profileRequests = []
@@ -495,7 +514,7 @@ TestCase {
   wait(0)
   var right = findChild(widget, "touchSide_2")
   var left = findChild(widget, "touchSide_1")
-  verify(right.y > left.y)
+  tryVerify(function() { return right.y > left.y })
   verify(right.x + right.width <= section.width)
   findChild(widget, "refreshTouchControls").clicked()
   compare(service.queuedRequests.length, 2)

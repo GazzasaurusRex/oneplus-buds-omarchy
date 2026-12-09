@@ -157,6 +157,12 @@ Noise control and ANC strength appear only when
 supported. Selected controls reflect read-back state. A pending request is shown
 until verified; an acknowledgement alone never produces a success message.
 
+Use **Low battery alerts** in the popup to turn on desktop notifications at 10%,
+15%, or 20%. The setting defaults to Off and is saved across shell restarts.
+Each earbud can alert once until it reports a level above the threshold again.
+Alerts work with the popup closed and skip charging earbuds and cached readings.
+The option is shown when `notify-send` is available.
+
 Wear the earbuds for ANC tests: devices in their case may reject changes. Main
 ANC On may choose a device-dependent strength; select a specific strength if you
 need one. Cold setup still takes several seconds. ANC changes on a running

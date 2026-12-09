@@ -30,6 +30,22 @@ function batteryParts(snapshot) {
   return parts
 }
 
+function lowBatteryAlerts(snapshot, threshold, notified) {
+  if (threshold <= 0 || !snapshot || snapshot.session_connected !== true) return []
+
+  var alerts = []
+  for (var part of batteryParts(snapshot)) {
+    if (part.key === "case" || part.lastKnown) continue
+    if (part.percentage > threshold) {
+      delete notified[part.key]
+    } else if (!part.charging && !notified[part.key]) {
+      notified[part.key] = true
+      alerts.push(part.long + " earbud: " + part.percentage + "%")
+    }
+  }
+  return alerts
+}
+
 function titleCase(value) {
   var text = String(value || "unavailable").replace(/_/g, " ")
   return text.charAt(0).toUpperCase() + text.slice(1)
@@ -312,6 +328,7 @@ function presentation(connection, snapshot) {
 if (typeof module !== "undefined") {
   module.exports = {
     batteryParts: batteryParts,
+    lowBatteryAlerts: lowBatteryAlerts,
     ancModes: ancModes,
     ancGroups: ancGroups,
     currentAncMode: currentAncMode,
