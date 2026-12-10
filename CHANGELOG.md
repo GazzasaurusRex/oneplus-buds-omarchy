@@ -3,6 +3,8 @@
 ## Unreleased — 0.1.0 release candidate
 
 - Show the connected earbuds' PipeWire audio codec in the popup when available.
+- Add a **Use LHDC v5** button for available playback profiles and setup
+  instructions in the tooltip when the optional codec is missing.
 
 - Add a Community Tested OnePlus Nord Buds 3 Pro profile (064414) from one
   owner unit on recorded firmware 155.155.101: ANC Off/On/Transparency and the

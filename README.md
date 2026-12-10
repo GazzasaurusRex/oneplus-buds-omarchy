@@ -164,6 +164,13 @@ until verified; an acknowledgement alone never produces a success message.
 The header shows the active Bluetooth codec for the connected earbuds when
 PipeWire reports one.
 
+**Use LHDC v5** selects the matching Bluetooth playback profile when PipeWire
+offers it for your earbuds. If the codec is missing, hover over the disabled
+button for setup steps. On Omarchy, one option is the optional AUR package
+`pipewire-lhdc-meta`. After installing it, reload and restart the user
+WirePlumber service, then disconnect and reconnect the earbuds. The button
+uses `pactl` when available, and the codec label confirms the resulting profile.
+
 Use **Low battery alerts** in the popup to turn on desktop notifications at 10%,
 15%, or 20%. The setting defaults to Off and is saved across shell restarts.
 Each earbud can alert once until it reports a level above the threshold again.

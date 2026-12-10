@@ -22,9 +22,54 @@ BarWidget {
     && snapshot?.session_connected === true
     ? String(snapshot.find_device_id || "") : ""
   property string bluetoothCodec: ""
+  property string lhdcStatus: "checking"
+  property string lhdcError: ""
+  readonly property string audioProductId: String(snapshot?.status?.product_id || "None")
+  readonly property bool lhdcShown: codecDeviceId !== ""
+    && (["062014", "065414", "067814"].indexOf(audioProductId) !== -1
+      || lhdcStatus === "available" || lhdcStatus === "active")
+  readonly property bool lhdcSwitching: lhdcSwitch.running || lhdcConfirmation.running
+  readonly property string lhdcHint: {
+    switch (lhdcStatus) {
+    case "missing_codec":
+      return "On Omarchy, install the optional LHDC codec with:\n"
+        + "yay -S pipewire-lhdc-meta\n"
+        + "Then reload and restart WirePlumber:\n"
+        + "systemctl --user daemon-reload\n"
+        + "systemctl --user restart wireplumber\n"
+        + "Disconnect and reconnect the earbuds."
+    case "missing_pactl": return "Profile switching needs pactl and PipeWire's PulseAudio service."
+    case "no_card": return "Connect these earbuds as a Linux audio output first."
+    case "no_profile": return "Linux has the LHDC codec file but offers no LHDC v5 profile for these earbuds. If you just installed the codec, restart WirePlumber and reconnect."
+    case "unavailable": return "Could not read Bluetooth playback profiles."
+    default: return ""
+    }
+  }
   onCodecDeviceIdChanged: {
     bluetoothCodec = ""
+    lhdcStatus = "checking"
+    lhdcError = ""
+    lhdcConfirmation.stop()
     codecProbe.running = false
+  }
+
+  function startAudioProbe() {
+    if (codecProbe.running || !codecDeviceId) return
+    codecProbe.targetDeviceId = codecDeviceId
+    codecProbe.command = ["python3",
+      budsService.localPath(Qt.resolvedUrl("scripts/audio_codec.py")),
+      "probe", codecDeviceId, audioProductId]
+    codecProbe.running = true
+  }
+
+  function useLhdc() {
+    if (!codecDeviceId || lhdcStatus !== "available" || lhdcSwitching) return
+    lhdcError = ""
+    lhdcSwitch.targetDeviceId = codecDeviceId
+    lhdcSwitch.command = ["python3",
+      budsService.localPath(Qt.resolvedUrl("scripts/audio_codec.py")),
+      "select-lhdc", codecDeviceId, audioProductId]
+    lhdcSwitch.running = true
   }
   readonly property var presentation: BarModel.presentation(connection, snapshot)
   readonly property var ancOptions: BarModel.ancModes(snapshot)
@@ -886,30 +931,54 @@ BarWidget {
     repeat: true
     running: root.codecDeviceId !== ""
     triggeredOnStart: true
-    onTriggered: {
-      if (!codecProbe.running && root.codecDeviceId) {
-        codecProbe.targetDeviceId = root.codecDeviceId
-        codecProbe.command = ["python3",
-          root.budsService.localPath(Qt.resolvedUrl("scripts/audio_codec.py")),
-          codecProbe.targetDeviceId, String(root.snapshot.status?.product_id || "None")]
-        codecProbe.running = true
+    onTriggered: root.startAudioProbe()
+  }
+
+  Process {
+    id: codecProbe
+    objectName: "bluetoothAudioProbe"
+    property string targetDeviceId: ""
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (!root.codecDeviceId || codecProbe.targetDeviceId !== root.codecDeviceId) return
+        try {
+          var audio = JSON.parse(text)
+          root.bluetoothCodec = String(audio.codec || "")
+          root.lhdcStatus = String(audio.lhdc || "unavailable")
+          if (root.lhdcStatus === "active") {
+            lhdcConfirmation.stop()
+            root.lhdcError = ""
+          }
+        } catch (_) {
+          root.bluetoothCodec = ""
+          root.lhdcStatus = "unavailable"
+        }
+      }
+    }
+    onExited: function(exitCode) {
+      if (exitCode !== 0 && root.codecDeviceId && targetDeviceId === root.codecDeviceId) {
+        root.bluetoothCodec = ""
+        root.lhdcStatus = "unavailable"
       }
     }
   }
 
   Process {
-    id: codecProbe
+    id: lhdcSwitch
+    objectName: "lhdcSwitch"
     property string targetDeviceId: ""
-    stdout: StdioCollector {
-      onStreamFinished: {
-        if (root.codecDeviceId && codecProbe.targetDeviceId === root.codecDeviceId)
-          root.bluetoothCodec = text.trim()
-      }
-    }
     onExited: function(exitCode) {
-      if (exitCode !== 0 && root.codecDeviceId && targetDeviceId === root.codecDeviceId)
-        root.bluetoothCodec = ""
+      if (!root.codecDeviceId || targetDeviceId !== root.codecDeviceId) return
+      if (exitCode !== 0) root.lhdcError = "Could not select the LHDC v5 profile."
+      else if (root.lhdcStatus !== "active") lhdcConfirmation.restart()
+      root.startAudioProbe()
     }
+  }
+
+  Timer {
+    id: lhdcConfirmation
+    interval: 6000
+    onTriggered: root.lhdcError = "LHDC v5 did not become active. Try reconnecting the earbuds."
   }
 
   // Local fork: the panel is a KeyboardPanel, not a PopupCard. An xdg-popup
@@ -1009,10 +1078,60 @@ BarWidget {
           }
         }
 
+        Item {
+          width: parent.width
+          height: Math.max(batteryStatus.implicitHeight, lhdcAction.visible ? lhdcAction.height : 0)
+
+          Text {
+            id: batteryStatus
+            width: parent.width - (lhdcAction.visible ? lhdcAction.width + Style.space(8) : 0)
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: root.presentation.label || BarModel.titleCase(root.connection)
+            color: root.bar.foreground
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.bodySmall
+            wrapMode: Text.Wrap
+          }
+
+          Item {
+            id: lhdcAction
+            width: Math.min(Style.space(146), parent.width / 2)
+            height: Style.space(32)
+            visible: root.lhdcShown
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+
+            Button {
+              objectName: "useLhdcButton"
+              anchors.fill: parent
+              text: root.lhdcStatus === "active" ? "LHDC v5 active"
+                : root.lhdcSwitching ? "Switching…" : "Use LHDC v5"
+              enabled: root.lhdcStatus === "available" && !root.lhdcSwitching
+              foreground: root.bar.foreground
+              background: root.bar.background
+              accent: Commons.Color.accent
+              fontFamily: root.bar.fontFamily
+              onClicked: root.useLhdc()
+            }
+
+            HoverHandler { id: lhdcHover }
+            Controls.ToolTip {
+              width: Math.min(Style.space(340), root.contentWidth)
+              visible: lhdcHover.hovered && root.lhdcHint !== ""
+              text: root.lhdcHint
+              delay: 400
+              font.family: root.bar.fontFamily
+              font.pixelSize: Style.font.bodySmall
+            }
+          }
+        }
+
         Text {
           width: parent.width
+          visible: root.lhdcError !== ""
+          text: root.lhdcError
           textFormat: Text.PlainText
-          text: root.presentation.label || BarModel.titleCase(root.connection)
           color: root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.bodySmall

@@ -126,6 +126,36 @@ TestCase {
   compare(widget.bluetoothCodec, "")
   verify(!label.visible)
  }
+ function test_lhdc_action_requires_a_profile_and_waits_for_codec_confirmation() {
+  service.snapshot = Object.assign({}, service.snapshot, {find_device_id:"test-lhdc",
+   status:{product_id:"067814", battery:{}}})
+  widget.popupOpen = true
+  var button = findChild(widget, "useLhdcButton")
+  var probe = findChild(widget, "bluetoothAudioProbe")
+  var profileSwitch = findChild(widget, "lhdcSwitch")
+  widget.startAudioProbe()
+  verify(button.visible)
+  probe.stdout.text = '{"codec":"AAC","lhdc":"missing_codec"}'
+  probe.stdout.streamFinished()
+  verify(!button.enabled)
+  verify(widget.lhdcHint.indexOf("pipewire-lhdc-meta") !== -1)
+  widget.useLhdc()
+  verify(!profileSwitch.running)
+
+  probe.stdout.text = '{"codec":"AAC","lhdc":"available"}'
+  probe.stdout.streamFinished()
+  verify(button.enabled)
+  button.clicked()
+  verify(profileSwitch.running)
+  compare(profileSwitch.command.slice(-3).join("/"), "select-lhdc/test-lhdc/067814")
+  profileSwitch.running = false
+  profileSwitch.exited(0)
+  compare(button.text, "Switching…")
+  probe.stdout.text = '{"codec":"LHDC v5","lhdc":"active"}'
+  probe.stdout.streamFinished()
+  compare(button.text, "LHDC v5 active")
+  verify(!button.enabled)
+ }
  function test_features_use_model_labels_and_hide_unadvertised_raw_switches() {
   var features = BarModel.featureList({
    status:{product_id:"062014"},
